@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Agent Chatbot</title>
+    <!-- Tailwind CSS for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9; /* Slate 100 */
+        }
+        /* Custom scrollbar for the chat container */
+        .chat-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .chat-container::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1; /* Slate 300 */
+            border-radius: 4px;
+        }
+        .chat-container::-webkit-scrollbar-track {
+            background-color: #f1f5f9; /* Slate 100 */
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <!-- Main chat interface container -->
+    <div class="flex flex-col w-full max-w-2xl h-[calc(100vh-2rem)] bg-white rounded-2xl shadow-xl overflow-hidden">
+        
+        <!-- Header -->
+        <header class="bg-gray-800 text-white p-4 flex items-center justify-between shadow-lg rounded-t-2xl">
+            <h1 class="text-2xl font-bold">AI Agent</h1>
+            <span class="text-xs text-gray-400">Powered by Gemini</span>
+        </header>
+
+        <!-- Chat messages container -->
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-6 space-y-4 chat-container">
+            <!-- Initial welcome message from the AI -->
+            <div class="flex items-start">
+                <div class="flex-shrink-0 w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center text-white font-semibold">AI</div>
+                <div class="ml-3 p-4 bg-gray-100 rounded-xl max-w-lg shadow-sm">
+                    <p class="text-gray-800">Hello! I'm an AI agent powered by Gemini. How can I help you today?</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input area -->
+        <footer class="p-4 bg-gray-50 flex items-center border-t border-gray-200">
+            <input
+                id="message-input"
+                type="text"
+                class="flex-1 py-3 px-4 bg-white border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+                placeholder="Type a message..."
+            />
+            <button
+                id="send-button"
+                class="ml-4 w-12 h-12 flex items-center justify-center bg-blue-500 text-white rounded-full shadow-lg hover:bg-blue-600 transition-colors"
+                title="Send Message"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+            </button>
+        </footer>
+    </div>
+
+    <script>
+        // Use an empty string for the API key; the platform will inject the real value at runtime.
+        const apiKey = "your_api_key_here"; // free in https://aistudio.google.com/u/0/apikey
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+        // Get references to DOM elements
+        const chatMessages = document.getElementById('chat-messages');
+        const messageInput = document.getElementById('message-input');
+        const sendButton = document.getElementById('send-button');
+
+        // Store the chat history for conversational context
+        let chatHistory = [{
+            role: 'model',
+            parts: [{ text: "Hello! I'm an AI agent powered by Gemini. How can I help you today?" }]
+        }];
+
+        /**
+         * Appends a new message to the chat interface.
+         * @param {string} text The message content.
+         * @param {string} sender 'user' or 'model'.
+         */
+        function addMessageToChat(text, sender) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('flex', 'items-start');
+            if (sender === 'user') {
+                messageElement.classList.add('justify-end');
+            }
+
+            const senderIcon = document.createElement('div');
+            senderIcon.classList.add(
+                'flex-shrink-0',
+                'w-8',
+                'h-8',
+                'rounded-full',
+                'flex',
+                'items-center',
+                'justify-center',
+                'font-semibold',
+                'text-white',
+                sender === 'user' ? 'bg-green-500' : 'bg-blue-500',
+            );
+            if (sender === 'user') {
+                senderIcon.classList.add('order-2');
+            }
+            senderIcon.textContent = sender === 'user' ? 'You' : 'AI';
+
+            const messageBubble = document.createElement('div');
+            messageBubble.classList.add('p-4', 'rounded-xl', 'max-w-lg', 'shadow-sm');
+
+            if (sender === 'user') {
+                messageBubble.classList.add('bg-green-100', 'text-green-800', 'ml-3');
+            } else {
+                messageBubble.classList.add('bg-gray-100', 'text-gray-800', 'mr-3');
+            }
+
+            messageBubble.innerHTML = `<p>${text}</p>`;
+
+            messageElement.appendChild(messageBubble);
+            messageElement.appendChild(senderIcon);
+            chatMessages.appendChild(messageElement);
+
+            // Scroll to the bottom to show the latest message
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+        
+        // Typing indicator element
+        const typingIndicatorElement = document.createElement('div');
+        typingIndicatorElement.classList.add('flex', 'items-start', 'typing-indicator-container');
+        typingIndicatorElement.innerHTML = `
+            <div class="flex-shrink-0 w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center text-white font-semibold">AI</div>
+            <div class="ml-3 p-4 bg-gray-100 rounded-xl shadow-sm">
+                <p class="text-gray-800 animate-pulse">Typing...</p>
+            </div>
+        `;
+
+        /**
+         * Shows the "AI is typing..." indicator.
+         */
+        function showTypingIndicator() {
+            chatMessages.appendChild(typingIndicatorElement);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        /**
+         * Hides the "AI is typing..." indicator.
+         */
+        function hideTypingIndicator() {
+            if (typingIndicatorElement.parentNode) {
+                typingIndicatorElement.parentNode.removeChild(typingIndicatorElement);
+            }
+        }
+
+        /**
+         * Sends the user's message to the Gemini API and processes the response.
+         */
+        async function sendMessageToGemini() {
+            const userMessage = messageInput.value.trim();
+            if (!userMessage) return;
+
+            // Add user message to UI and history
+            addMessageToChat(userMessage, 'user');
+            chatHistory.push({
+                role: 'user',
+                parts: [{ text: userMessage }]
+            });
+
+            // Clear input field and show typing indicator
+            messageInput.value = '';
+            sendButton.disabled = true;
+            showTypingIndicator();
+
+            try {
+                // Construct the payload with the full chat history
+                const payload = {
+                    contents: chatHistory,
+                };
+                
+                // Fetch response from the Gemini API
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                
+                // Extract the AI's response text
+                const aiResponse = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (aiResponse) {
+                    // Add AI response to UI and history
+                    addMessageToChat(aiResponse, 'model');
+                    chatHistory.push({
+                        role: 'model',
+                        parts: [{ text: aiResponse }]
+                    });
+                } else {
+                    addMessageToChat("Sorry, I didn't get a response. Please try again.", 'model');
+                }
+
+            } catch (error) {
+                console.error("Error calling Gemini API:", error);
+                addMessageToChat("I'm sorry, something went wrong. Please check the console for details.", 'model');
+            } finally {
+                // Hide typing indicator and re-enable button regardless of success or failure
+                hideTypingIndicator();
+                sendButton.disabled = false;
+            }
+        }
+
+        // Add event listeners for sending messages
+        sendButton.addEventListener('click', sendMessageToGemini);
+        messageInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && !sendButton.disabled) {
+                sendMessageToGemini();
+            }
+        });
+    </script>
+</body>
+</html>
